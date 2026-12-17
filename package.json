@@ -1,0 +1,13 @@
+{
+  "name": "crumblecrag",
+  "version": "1.0.0",
+  "description": "Crumblecrag: a turn-based beetle artillery game for the browser. Plain HTML and JavaScript, no build step.",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

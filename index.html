@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Crumblecrag</title>
+    <meta name="description" content="Crumblecrag: turn-based beetle artillery on crumbling hills. Play in the browser." />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <main id="app">
+      <header id="hud" class="hud" hidden>
+        <div class="hud-cell hud-who">
+          <span id="hud-swatch" class="swatch"></span>
+          <b id="hud-name">Ivy</b>
+          <span id="hud-health" class="muted"></span>
+        </div>
+        <div class="hud-cell"><span class="muted">Angle</span> <b id="hud-angle">60°</b></div>
+        <div class="hud-cell"><span class="muted">Power</span> <b id="hud-power">500</b><span id="hud-maxpower" class="muted"></span></div>
+        <div class="hud-cell"><span class="muted">Shell</span> <b id="hud-weapon">Pebble Shot</b></div>
+        <div class="hud-cell"><span class="muted">Wind</span> <b id="hud-wind">calm</b></div>
+        <div class="hud-cell"><b id="hud-money">$0</b></div>
+        <div class="hud-cell muted" id="hud-round">Round 1 of 5</div>
+        <div class="hud-cell hud-buttons">
+          <button id="btn-pause" type="button" title="Pause (P)">Pause</button>
+          <button id="btn-mute" type="button" title="Sound (M)">Sound on</button>
+        </div>
+      </header>
+
+      <div id="stage">
+        <canvas id="game" width="960" height="540" aria-label="Crumblecrag battlefield"></canvas>
+        <div id="banner" class="banner" hidden></div>
+      </div>
+
+      <nav id="controls" class="controls" hidden aria-label="Aiming controls">
+        <div class="group">
+          <span>Angle</span>
+          <button type="button" data-hold="angleUp" aria-label="Turn barrel left">◀</button>
+          <button type="button" data-hold="angleDown" aria-label="Turn barrel right">▶</button>
+        </div>
+        <div class="group">
+          <span>Power</span>
+          <button type="button" data-hold="powerDown" aria-label="Less power">−</button>
+          <button type="button" data-hold="powerUp" aria-label="More power">+</button>
+        </div>
+        <div class="group">
+          <span>Shell</span>
+          <button type="button" data-tap="weaponPrev" aria-label="Previous shell">◀</button>
+          <button type="button" data-tap="weaponNext" aria-label="Next shell">▶</button>
+        </div>
+        <div class="group" id="move-group">
+          <span>Crawl</span>
+          <button type="button" data-hold="moveLeft" aria-label="Crawl left">◀</button>
+          <button type="button" data-hold="moveRight" aria-label="Crawl right">▶</button>
+        </div>
+        <button type="button" id="btn-fire" class="fire">Fire!</button>
+      </nav>
+    </main>
+
+    <!-- Setup -->
+    <section id="setup" class="overlay" hidden>
+      <div class="panel wide">
+        <h1 class="logo">Crumblecrag</h1>
+        <p class="tagline">Beetle mortars, crumbling hills, and a fickle evening wind.</p>
+
+        <h2>Beetles</h2>
+        <div id="player-rows" class="player-rows"></div>
+        <div class="row-buttons">
+          <button type="button" id="add-player">Add a beetle</button>
+          <span class="muted small">2 to 6 beetles. Share one keyboard or screen for several humans.</span>
+        </div>
+
+        <h2>Battlefield</h2>
+        <div class="options">
+          <label>Rounds <input id="opt-rounds" type="number" min="1" max="20" value="5" /></label>
+          <label>Starting money
+            <select id="opt-money">
+              <option value="0">$0</option>
+              <option value="5000">$5,000</option>
+              <option value="10000" selected>$10,000</option>
+              <option value="20000">$20,000</option>
+              <option value="50000">$50,000</option>
+            </select>
+          </label>
+          <label>Wind
+            <select id="opt-wind">
+              <option value="calm">Calm</option>
+              <option value="breezy" selected>Breezy</option>
+              <option value="gusty">Gusty</option>
+            </select>
+          </label>
+          <label class="check"><input id="opt-shifts" type="checkbox" checked /> Wind shifts each turn</label>
+          <label>Gravity
+            <select id="opt-gravity">
+              <option value="low">Floaty</option>
+              <option value="normal" selected>Normal</option>
+              <option value="high">Heavy</option>
+            </select>
+          </label>
+          <label>Map edges
+            <select id="opt-walls">
+              <option value="open" selected>Open (shells fly off)</option>
+              <option value="bounce">Bouncy walls</option>
+              <option value="wrap">Wrap around</option>
+            </select>
+          </label>
+          <label>Land
+            <select id="opt-terrain">
+              <option value="random" selected>Surprise me</option>
+              <option value="hills">Rolling hills</option>
+              <option value="crags">Jagged crags</option>
+              <option value="mesas">Red mesas</option>
+              <option value="valley">Deep valley</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="start-row">
+          <button type="button" id="start-game" class="primary big">Start the battle</button>
+        </div>
+
+        <details class="help">
+          <summary>How to play</summary>
+          <p>Take turns lobbing shells at the other beetles. Set your angle and power, mind the wind, and fire. Craters collapse, loose dirt falls, and beetles who lose their footing tumble and get bruised. The last beetle standing wins the round. Between rounds, spend your money in the shop.</p>
+          <ul>
+            <li><b>Aim:</b> Left and Right arrows turn the barrel. Up and Down change power. Hold Shift for fine steps. Or drag on the battlefield from your beetle.</li>
+            <li><b>Fire:</b> Space or Enter.</li>
+            <li><b>Change shell:</b> Q and E, or Tab.</li>
+            <li><b>Crawl:</b> A and D, if you bought Nectar.</li>
+            <li><b>Pause:</b> P or Esc. <b>Sound:</b> M.</li>
+          </ul>
+          <p>Damage to rivals earns money and points. Knock-outs and round wins earn more. Hurting yourself costs you. A hurt beetle can't fire as hard.</p>
+        </details>
+      </div>
+    </section>
+
+    <!-- Round over -->
+    <section id="roundover" class="overlay" hidden>
+      <div class="panel">
+        <h2 id="ro-title">Round over</h2>
+        <p id="ro-message"></p>
+        <table class="scores">
+          <thead><tr><th>Beetle</th><th>Points</th><th>Knock-outs</th><th>Rounds won</th><th>Money</th></tr></thead>
+          <tbody id="ro-table"></tbody>
+        </table>
+        <div class="start-row"><button type="button" id="ro-continue" class="primary">To the shop</button></div>
+      </div>
+    </section>
+
+    <!-- Shop -->
+    <section id="shop" class="overlay" hidden>
+      <div class="panel wide">
+        <h2><span id="shop-swatch" class="swatch"></span> <span id="shop-name">Ivy</span>'s shopping</h2>
+        <p class="shop-money">Money: <b id="shop-money">$0</b></p>
+        <div id="shop-list" class="shop-list"></div>
+        <div class="start-row"><button type="button" id="shop-done" class="primary">Done shopping</button></div>
+      </div>
+    </section>
+
+    <!-- Game over -->
+    <section id="gameover" class="overlay" hidden>
+      <div class="panel">
+        <h2>Final standings</h2>
+        <p id="go-message"></p>
+        <table class="scores">
+          <thead><tr><th>#</th><th>Beetle</th><th>Points</th><th>Knock-outs</th><th>Rounds won</th></tr></thead>
+          <tbody id="go-table"></tbody>
+        </table>
+        <div class="start-row">
+          <button type="button" id="go-again" class="primary">Play again</button>
+          <button type="button" id="go-setup">Change setup</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Pause -->
+    <section id="pause" class="overlay" hidden>
+      <div class="panel narrow">
+        <h2>Paused</h2>
+        <p class="muted">Press P or Esc to carry on.</p>
+        <div class="start-row column">
+          <button type="button" id="pause-resume" class="primary">Resume</button>
+          <button type="button" id="pause-quit">Quit to setup</button>
+        </div>
+      </div>
+    </section>
+
+    <script src="src/rng.js"></script>
+    <script src="src/terrain.js"></script>
+    <script src="src/physics.js"></script>
+    <script src="src/weapons.js"></script>
+    <script src="src/game.js"></script>
+    <script src="src/ai.js"></script>
+    <script src="src/audio.js"></script>
+    <script src="src/render.js"></script>
+    <script src="src/main.js"></script>
+  </body>
+</html>
